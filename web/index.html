@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mirroring Monitor — Server Telemetry & Remote Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <main id="login-screen" class="login-shell" aria-labelledby="login-title">
+    <section class="login-card">
+      <div class="brand-header">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="7" rx="2"></rect>
+            <rect x="2" y="14" width="20" height="7" rx="2"></rect>
+            <line x1="6" y1="6.5" x2="6.01" y2="6.5"></line>
+            <line x1="6" y1="17.5" x2="6.01" y2="17.5"></line>
+          </svg>
+        </div>
+        <div>
+          <h1 id="login-title" class="mono">Mirroring Monitor</h1>
+          <p class="subtitle">Node Telemetry &amp; Remote Administration</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="auth-form" novalidate>
+        <div class="field-group">
+          <label for="login-username">Username</label>
+          <input
+            id="login-username"
+            name="username"
+            type="text"
+            autocomplete="username"
+            spellcheck="false"
+            required
+            placeholder="admin"
+          />
+        </div>
+
+        <div class="field-group">
+          <label for="login-password">Password</label>
+          <input
+            id="login-password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            placeholder="••••••••••••"
+          />
+        </div>
+
+        <div id="login-error" class="alert alert-danger hidden" role="alert" aria-live="polite"></div>
+
+        <button id="login-submit" type="submit" class="btn btn-primary btn-full">
+          <span>Sign In to Console</span>
+        </button>
+      </form>
+
+      <footer class="login-footer">
+        <span class="badge-muted mono">PORT 2026</span>
+        <span>Primary admin credentials are managed via <code>./manage.sh</code></span>
+      </footer>
+    </section>
+  </main>
+
+  <!-- APP SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-icon sm" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="2" y="3" width="20" height="7" rx="2"></rect>
+            <rect x="2" y="14" width="20" height="7" rx="2"></rect>
+            <circle cx="6" cy="6.5" r="1" fill="currentColor"></circle>
+            <circle cx="6" cy="17.5" r="1" fill="currentColor"></circle>
+          </svg>
+        </div>
+        <div class="brand-meta">
+          <span class="brand-name mono">MIRRORING</span>
+          <span id="sidebar-host" class="brand-host mono">loading...</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" role="tablist" aria-label="Dashboard Views">
+        <button class="nav-item active" data-view="overview" role="tab" aria-selected="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+          </svg>
+          <span>Overview &amp; Metrics</span>
+        </button>
+
+        <button class="nav-item" data-view="storage" role="tab" aria-selected="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+          </svg>
+          <span>Storage &amp; Network</span>
+        </button>
+
+        <button class="nav-item" data-view="processes" role="tab" aria-selected="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+          <span>Processes &amp; Sensors</span>
+        </button>
+
+        <button id="nav-terminal" class="nav-item" data-view="terminal" role="tab" aria-selected="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polyline points="4 17 10 11 4 5"></polyline>
+            <line x1="12" y1="19" x2="20" y2="19"></line>
+          </svg>
+          <span>Remote Terminal</span>
+        </button>
+
+        <button id="nav-accounts" class="nav-item" data-view="accounts" role="tab" aria-selected="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span>Accounts &amp; Access</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-pill">
+          <div class="user-avatar mono" id="user-avatar">A</div>
+          <div class="user-details">
+            <div class="user-name-row">
+              <span id="current-username" class="mono">admin</span>
+              <span id="current-role-badge" class="role-badge primary">ROOT</span>
+            </div>
+            <span id="session-status" class="session-sub">Authenticated</span>
+          </div>
+        </div>
+        <button id="logout-btn" class="btn btn-ghost btn-full" aria-label="Sign out">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-wrapper">
+      <!-- TOP STATUS BAR -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="btn btn-icon" aria-label="Toggle navigation menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div>
+            <h2 id="view-title">Overview &amp; Metrics</h2>
+            <p id="sys-meta-line" class="meta-line mono">Detecting host kernel &amp; uptime...</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="live-indicator" id="live-status-pill" title="Real-time polling every 2 seconds">
+            <span class="pulse-dot"></span>
+            <span class="mono" id="live-status-text">LIVE · 2s</span>
+          </div>
+          <button id="toggle-poll-btn" class="btn btn-secondary btn-sm" aria-pressed="false">
+            Pause Stream
+          </button>
+          <button id="manual-refresh-btn" class="btn btn-secondary btn-sm" aria-label="Refresh telemetry now">
+            Refresh
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEW 1: OVERVIEW -->
+      <section id="view-overview" class="view-panel active" role="tabpanel">
+        <!-- KPI STRIP -->
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">CPU UTILIZATION</span>
+              <span id="kpi-cpu-cores" class="kpi-tag mono">-- cores</span>
+            </div>
+            <div class="kpi-value-row">
+              <span id="kpi-cpu-val" class="kpi-value mono">0.0%</span>
+              <span id="kpi-cpu-status" class="status-badge ok">NORMAL</span>
+            </div>
+            <div class="progress-track">
+              <div id="kpi-cpu-bar" class="progress-fill ok" style="width: 0%"></div>
+            </div>
+            <p id="kpi-cpu-sub" class="kpi-sub mono">Load: 0.00, 0.00, 0.00</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">MEMORY (RAM)</span>
+              <span id="kpi-ram-cap" class="kpi-tag mono">0 / 0 GB</span>
+            </div>
+            <div class="kpi-value-row">
+              <span id="kpi-ram-val" class="kpi-value mono">0.0%</span>
+              <span id="kpi-ram-status" class="status-badge ok">OPTIMAL</span>
+            </div>
+            <div class="progress-track">
+              <div id="kpi-ram-bar" class="progress-fill ok" style="width: 0%"></div>
+            </div>
+            <p id="kpi-ram-sub" class="kpi-sub mono">Swap: 0.0% (0 / 0 GB)</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">ROOT STORAGE</span>
+              <span id="kpi-disk-cap" class="kpi-tag mono">0 / 0 GB</span>
+            </div>
+            <div class="kpi-value-row">
+              <span id="kpi-disk-val" class="kpi-value mono">0.0%</span>
+              <span id="kpi-disk-status" class="status-badge ok">HEALTHY</span>
+            </div>
+            <div class="progress-track">
+              <div id="kpi-disk-bar" class="progress-fill ok" style="width: 0%"></div>
+            </div>
+            <p id="kpi-disk-sub" class="kpi-sub mono">Available: 0 GB</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">SYSTEM UPTIME</span>
+              <span id="kpi-arch" class="kpi-tag mono">x86_64</span>
+            </div>
+            <div class="kpi-value-row">
+              <span id="kpi-uptime-val" class="kpi-value mono">0d 0h 0m</span>
+              <span class="status-badge ok">ONLINE</span>
+            </div>
+            <p id="kpi-cpu-model" class="kpi-sub truncate" title="">Detecting processor...</p>
+            <p id="kpi-net-rate" class="kpi-sub mono">RX 0 B/s · TX 0 B/s</p>
+          </article>
+        </div>
+
+        <!-- STREAMING TELEMETRY CHARTS -->
+        <div class="charts-grid">
+          <article class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h3>CPU &amp; Memory Streaming Telemetry</h3>
+                <p class="panel-sub">60-sample rolling window (solid: CPU %, dashed: RAM %)</p>
+              </div>
+              <div class="legend-inline mono">
+                <span class="legend-item"><i class="swatch cpu"></i>CPU</span>
+                <span class="legend-item"><i class="swatch ram"></i>RAM</span>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="telemetry-chart" aria-label="Real-time CPU and RAM usage chart" role="img"></canvas>
+            </div>
+          </article>
+
+          <article class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h3>Per-Core CPU Load</h3>
+                <p class="panel-sub">Real-time logical thread utilization &amp; clock frequency</p>
+              </div>
+              <span id="core-count-badge" class="badge-muted mono">0 THREADS</span>
+            </div>
+            <div id="cpu-cores-grid" class="cores-grid"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- VIEW 2: STORAGE & NETWORK -->
+      <section id="view-storage" class="view-panel hidden" role="tabpanel">
+        <article class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h3>Mounted Filesystems &amp; Block Storage</h3>
+              <p class="panel-sub">Partition capacities, filesystem types, and available free space</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Mount Point</th>
+                  <th>Device / Volume</th>
+                  <th>FS / Type</th>
+                  <th>Used / Total</th>
+                  <th>Available</th>
+                  <th style="width: 190px;">Utilization</th>
+                </tr>
+              </thead>
+              <tbody id="disks-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h3>Network Interfaces</h3>
+              <p class="panel-sub">Live throughput rates and cumulative packet byte counters</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Interface</th>
+                  <th>RX Rate (Down)</th>
+                  <th>TX Rate (Up)</th>
+                  <th>Total Received</th>
+                  <th>Total Transmitted</th>
+                </tr>
+              </thead>
+              <tbody id="networks-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- VIEW 3: PROCESSES & SENSORS -->
+      <section id="view-processes" class="view-panel hidden" role="tabpanel">
+        <article class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h3>Top Active Processes</h3>
+              <p class="panel-sub">Sorted by CPU utilization and resident memory footprint</p>
+            </div>
+            <input
+              id="process-filter"
+              type="search"
+              class="input-compact"
+              placeholder="Filter process name or PID..."
+              aria-label="Filter processes"
+            />
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>PID</th>
+                  <th>Process Name</th>
+                  <th>CPU %</th>
+                  <th>Memory (RSS)</th>
+                  <th>State</th>
+                </tr>
+              </thead>
+              <tbody id="processes-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h3>Hardware Thermal Sensors</h3>
+              <p class="panel-sub">Reported kernel thermal zones and package temperatures</p>
+            </div>
+          </div>
+          <div id="sensors-grid" class="sensors-grid"></div>
+        </article>
+      </section>
+
+      <!-- VIEW 4: REMOTE TERMINAL -->
+      <section id="view-terminal" class="view-panel hidden" role="tabpanel">
+        <article class="panel-card terminal-card">
+          <div class="panel-header">
+            <div>
+              <h3>Interactive Remote PTY Shell</h3>
+              <p class="panel-sub">Full-duplex WebSocket terminal bound to host shell</p>
+            </div>
+            <div class="btn-group">
+              <span id="term-conn-badge" class="status-badge warn">DISCONNECTED</span>
+              <button id="term-reconnect-btn" class="btn btn-secondary btn-sm">Reconnect</button>
+              <button id="term-clear-btn" class="btn btn-secondary btn-sm">Clear</button>
+            </div>
+          </div>
+          <div id="terminal-container" class="terminal-viewport" aria-label="Interactive server terminal"></div>
+        </article>
+      </section>
+
+      <!-- VIEW 5: ACCOUNTS & ACCESS -->
+      <section id="view-accounts" class="view-panel hidden" role="tabpanel">
+        <div class="accounts-layout">
+          <article class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h3>Configured Dashboard Accounts</h3>
+                <p class="panel-sub">Secondary accounts can be added or edited here. Primary Root Admin is locked to <code>./manage.sh</code>.</p>
+              </div>
+            </div>
+            <div id="accounts-alert" class="alert hidden" role="status"></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Privilege Scope</th>
+                    <th>Updated</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="users-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h3 id="user-form-title">Create Secondary Account</h3>
+                <p class="panel-sub">Add an operator (Admin) or read-only observer (Viewer)</p>
+              </div>
+            </div>
+            <form id="user-form" class="stacked-form">
+              <input type="hidden" id="edit-user-id" value="" />
+              <div class="field-group">
+                <label for="user-form-username">Username</label>
+                <input id="user-form-username" type="text" required minlength="3" maxlength="32" placeholder="ops_user" />
+              </div>
+              <div class="field-group">
+                <label for="user-form-password" id="user-form-password-label">Password</label>
+                <input id="user-form-password" type="password" minlength="4" placeholder="Minimum 4 characters" />
+              </div>
+              <div class="field-group">
+                <label for="user-form-role">Access Role</label>
+                <select id="user-form-role">
+                  <option value="admin">Admin (Metrics + Terminal + Secondary Users)</option>
+                  <option value="viewer">Viewer (Read-Only Metrics)</option>
+                </select>
+              </div>
+              <div class="btn-group">
+                <button type="submit" id="user-form-submit" class="btn btn-primary">Create Account</button>
+                <button type="button" id="user-form-cancel" class="btn btn-secondary hidden">Cancel Edit</button>
+              </div>
+            </form>
+          </article>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
