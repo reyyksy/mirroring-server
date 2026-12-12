@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Mirroring Monitor — Server Telemetry & Remote Console</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('mirroring_theme');
+        var theme = (saved === 'light' || saved === 'dark') ? saved : 'dark';
+        document.documentElement.classList.remove('dark', 'light');
+        document.documentElement.classList.add(theme);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <main id="login-screen" class="login-shell" aria-labelledby="login-title">
+    <div class="login-topbar">
+      <button id="login-theme-toggle" type="button" class="btn btn-secondary btn-sm theme-toggle-btn" aria-label="Toggle color theme">
+        <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2"></path><path d="M12 20v2"></path>
+          <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+          <path d="M2 12h2"></path><path d="M20 12h2"></path>
+          <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+        </svg>
+        <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+        <span class="theme-label">Light</span>
+      </button>
+    </div>
+
+    <section class="login-card">
+      <div class="brand-header">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="7" rx="2"></rect>
+            <rect x="2" y="14" width="20" height="7" rx="2"></rect>
+            <line x1="6" y1="6.5" x2="6.01" y2="6.5"></line>
+            <line x1="6" y1="17.5" x2="6.01" y2="17.5"></line>
+          </svg>
+        </div>
+        <div>
+          <h1 id="login-title">Mirroring Monitor</h1>
+          <p class="subtitle">Node Telemetry &amp; Remote Administration</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="auth-form" novalidate>
+        <div class="field-group">
+          <label for="login-username">Username</label>
+          <input
+            id="login-username"
+            name="username"
+            type="text"
+            autocomplete="username"
+            spellcheck="false"
+            required
+            placeholder="admin"
+          />
+        </div>
+
+        <div class="field-group">
+          <label for="login-password">Password</label>
+          <input
+            id="login-password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            placeholder="••••••••••••"
+          />
+        </div>
+
+        <div id="login-error" class="alert alert-danger hidden" role="alert" aria-live="polite"></div>
+
+        <button id="login-submit" type="submit" class="btn btn-primary btn-full">
+          <span>Sign In to Console</span>
+        </button>
+      </form>
+
+      <footer class="login-footer">
+        <span class="badge-muted mono">PORT 2026</span>
+        <span>Primary admin credentials are managed via <code>./manage.sh</code> or <code>manage.bat</code></span>
+      </footer>
+    </section>
+  </main>
+
+  <!-- APP SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden" aria-hidden="true"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-icon sm" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="7" rx="2"></rect>
+            <rect x="2" y="14" width="20" height="7" rx="2"></rect>
+            <circle cx="6" cy="6.5" r="1" fill="currentColor"></circle>
+            <circle cx="6" cy="17.5" r="1" fill="currentColor"></circle>
+          </svg>
+        </div>
+        <div class="brand-meta">
+          <span class="brand-name">Mirroring</span>
+          <span id="sidebar-host" class="brand-host mono">loading...</span>
+        </div>
+        <button id="sidebar-close-btn" type="button" class="btn btn-icon sidebar-close-btn" aria-label="Close navigation menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="nav-list" role="tablist" aria-label="Dashboard Views">
+        <button class="nav-item active" data-view="overview" role="tab" aria-selected="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+          <span>Overview &amp; Metrics</span>
+        </button>
+
+        <button class="nav-item" data-view="storage" role="tab" aria-selected="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+          </svg>
+          <span>Storage &amp; Network</span>
+        </button>
+
+        <button class="nav-item" data-view="processes" role="tab" aria-selected="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+          <span>Processes &amp; Sensors</span>
+        </button>
+
+        <button id="nav-terminal" class="nav-item" data-view="terminal" role="tab" aria-selected="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="4 17 10 11 4 5"></polyline>
+            <line x1="12" y1="19" x2="20" y2="19"></line>
+          </svg>
+          <span>Remote Terminal</span>
+        </button>
+
+        <button id="nav-accounts" class="nav-item" data-view="accounts" role="tab" aria-selected="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span>Accounts &amp; Access</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-pill">
+          <div class="user-avatar mono" id="user-avatar">A</div>
+          <div class="user-details">
+            <div class="user-name-row">
+              <span id="current-username" class="mono">admin</span>
+              <span id="current-role-badge" class="role-badge primary">ROOT</span>
+            </div>
+            <span id="session-status" class="session-sub">Authenticated</span>
+          </div>
+        </div>
+        <button id="logout-btn" class="btn btn-ghost btn-full" aria-label="Sign out">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-wrapper">
+      <!-- TOP STATUS BAR -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" type="button" class="btn btn-icon" aria-label="Toggle navigation menu">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h2 id="view-title">Overview &amp; Metrics</h2>
+            <p id="sys-meta-line" class="meta-line mono">Detecting host kernel &amp; uptime...</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="live-indicator" id="live-status-pill" title="Real-time polling every 2 seconds">
+            <span class="pulse-dot"></span>
+            <span class="mono" id="live-status-text">LIVE · 2s</span>
+          </div>
+          <button id="theme-toggle-btn" type="button" class="btn btn-secondary btn-sm theme-toggle-btn" aria-label="Toggle color theme" title="Switch Light / Dark theme">
+            <svg class="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2"></path><path d="M12 20v2"></path>
+              <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+              <path d="M2 12h2"></path><path d="M20 12h2"></path>
+              <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+            </svg>
+            <svg class="icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <span class="theme-label hide-xs">Light</span>
+          </button>
+          <button id="toggle-poll-btn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false" title="Pause or Resume stream">
+            <span class="poll-label-full">Pause Stream</span>
+            <span class="poll-label-short">Pause</span>
+          </button>
+          <button id="manual-refresh-btn" type="button" class="btn btn-secondary btn-sm" aria-label="Refresh telemetry now" title="Refresh now">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
+              <path d="M21 3v5h-5"></path>
+            </svg>
+            <span class="hide-xs">Refresh</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEW 1: OVERVIEW -->
+      <section id="view-overview" class="view-panel active" role="tabpanel">
+        <!-- KPI STRIP -->
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">CPU UTILIZATION</span>
+              <span id="kpi-cpu-cores" class="kpi-tag mono">-- cores</span>
+            </div>
+            <div class="kpi-value-row">
+              <span id="kpi-cpu-val" class="kpi-value mono">0.0%</span>
+              <span id="kpi-cpu-status" class="status-badge ok">NORMAL</span>
+            </div>
+            <div class="progress-track">
+              <div id="kpi-cpu-bar" class="progress-fill ok" style="width: 0%"></div>
+            </div>
+            <p id="kpi-cpu-sub" class="kpi-sub mono">Load: 0.00, 0.00, 0.00</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">MEMORY (RAM)</span>
+              <span id="kpi-ram-cap" class="kpi-tag mono">0 / 0 GB</span>
+            </div>
+            <div class="kpi-value-row">
+              <span id="kpi-ram-val" class="kpi-value mono">0.0%</span>
+              <span id="kpi-ram-status" class="status-badge ok">OPTIMAL</span>
+            </div>
+            <div class="progress-track">
+              <div id="kpi-ram-bar" class="progress-fill ok" style="width: 0%"></div>
+            </div>
+            <p id="kpi-ram-sub" class="kpi-sub mono">Swap: 0.0% (0 / 0 GB)</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">ROOT STORAGE</span>
+              <span id="kpi-disk-cap" class="kpi-tag mono">0 / 0 GB</span>
+            </div>
+            <div class="kpi-value-row">
+              <span id="kpi-disk-val" class="kpi-value mono">0.0%</span>
+              <span id="kpi-disk-status" class="status-badge ok">HEALTHY</span>
+            </div>
+            <div class="progress-track">
+              <div id="kpi-disk-bar" class="progress-fill ok" style="width: 0%"></div>
+            </div>
+            <p id="kpi-disk-sub" class="kpi-sub mono">Available: 0 GB</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">SYSTEM UPTIME</span>
+              <span id="kpi-arch" class="kpi-tag mono">x86_64</span>
+            </div>
+            <div class="kpi-value-row">
+              <span id="kpi-uptime-val" class="kpi-value mono">0d 0h 0m</span>
+              <span class="status-badge ok">ONLINE</span>
+            </div>
+            <p id="kpi-cpu-model" class="kpi-sub truncate" title="">Detecting processor...</p>
+            <p id="kpi-net-rate" class="kpi-sub mono">RX 0 B/s · TX 0 B/s</p>
+          </article>
+        </div>
+
+        <!-- STREAMING TELEMETRY CHARTS -->
+        <div class="charts-grid">
+          <article class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h3>CPU &amp; Memory Streaming Telemetry</h3>
+                <p class="panel-sub">60-sample rolling window (solid: CPU %, dashed: RAM %)</p>
+              </div>
+              <div class="legend-inline mono">
+                <span class="legend-item"><i class="swatch cpu"></i>CPU</span>
+                <span class="legend-item"><i class="swatch ram"></i>RAM</span>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="telemetry-chart" aria-label="Real-time CPU and RAM usage chart" role="img"></canvas>
+            </div>
+          </article>
+
+          <article class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h3>Per-Core CPU Load</h3>
+                <p class="panel-sub">Real-time logical thread utilization &amp; clock frequency</p>
+              </div>
+              <span id="core-count-badge" class="badge-muted mono">0 THREADS</span>
+            </div>
+            <div id="cpu-cores-grid" class="cores-grid"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- VIEW 2: STORAGE & NETWORK -->
+      <section id="view-storage" class="view-panel hidden" role="tabpanel">
+        <article class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h3>Mounted Filesystems &amp; Block Storage</h3>
+              <p class="panel-sub">Partition capacities, filesystem types, and available free space</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Mount Point</th>
+                  <th>Device / Volume</th>
+                  <th>FS / Type</th>
+                  <th>Used / Total</th>
+                  <th>Available</th>
+                  <th style="width: 190px;">Utilization</th>
+                </tr>
+              </thead>
+              <tbody id="disks-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h3>Network Interfaces</h3>
+              <p class="panel-sub">Live throughput rates and cumulative packet byte counters</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Interface</th>
+                  <th>RX Rate (Down)</th>
+                  <th>TX Rate (Up)</th>
+                  <th>Total Received</th>
+                  <th>Total Transmitted</th>
+                </tr>
+              </thead>
+              <tbody id="networks-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- VIEW 3: PROCESSES & SENSORS -->
+      <section id="view-processes" class="view-panel hidden" role="tabpanel">
+        <article class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h3>Top Active Processes</h3>
+              <p class="panel-sub">Sorted by CPU utilization and resident memory footprint</p>
+            </div>
+            <input
+              id="process-filter"
+              type="search"
+              class="input-compact"
+              placeholder="Filter process name or PID..."
+              aria-label="Filter processes"
+            />
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>PID</th>
+                  <th>Process Name</th>
+                  <th>CPU %</th>
+                  <th>Memory (RSS)</th>
+                  <th>State</th>
+                </tr>
+              </thead>
+              <tbody id="processes-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h3>Hardware Thermal Sensors</h3>
+              <p class="panel-sub">Reported kernel thermal zones and package temperatures</p>
+            </div>
+          </div>
+          <div id="sensors-grid" class="sensors-grid"></div>
+        </article>
+      </section>
+
+      <!-- VIEW 4: REMOTE TERMINAL -->
+      <section id="view-terminal" class="view-panel hidden" role="tabpanel">
+        <article id="terminal-card" class="panel-card terminal-card">
+          <div class="panel-header terminal-header">
+            <div class="terminal-title-wrap">
+              <h3>Interactive Remote PTY Shell</h3>
+              <p class="panel-sub">Full-duplex WebSocket terminal bound to host shell</p>
+            </div>
+            <div class="btn-group terminal-actions">
+              <span id="term-conn-badge" class="status-badge warn">DISCONNECTED</span>
+              <button id="term-kbd-toggle-btn" type="button" class="btn btn-secondary btn-sm mobile-only-inline" aria-pressed="true" title="Show/Hide Built-in Keyboard">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                  <path d="M6 8h.01"></path><path d="M10 8h.01"></path><path d="M14 8h.01"></path><path d="M18 8h.01"></path>
+                  <path d="M8 12h.01"></path><path d="M12 12h.01"></path><path d="M16 12h.01"></path>
+                  <path d="M7 16h10"></path>
+                </svg>
+                <span>Keys</span>
+              </button>
+              <button id="term-fullscreen-btn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false" title="Toggle Fullscreen Terminal">
+                <svg class="icon-expand" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 3 21 3 21 9"></polyline>
+                  <polyline points="9 21 3 21 3 15"></polyline>
+                  <line x1="21" y1="3" x2="14" y2="10"></line>
+                  <line x1="3" y1="21" x2="10" y2="14"></line>
+                </svg>
+                <svg class="icon-compress" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="4 14 10 14 10 20"></polyline>
+                  <polyline points="20 10 14 10 14 4"></polyline>
+                  <line x1="14" y1="10" x2="21" y2="3"></line>
+                  <line x1="3" y1="21" x2="10" y2="14"></line>
+                </svg>
+                <span id="term-fullscreen-label">Full</span>
+              </button>
+              <button id="term-reconnect-btn" type="button" class="btn btn-secondary btn-sm" title="Reconnect PTY">
+                <span class="hide-xs">Reconnect</span>
+                <span class="show-xs">Retry</span>
+              </button>
+              <button id="term-clear-btn" type="button" class="btn btn-secondary btn-sm">Clear</button>
+            </div>
+          </div>
+
+          <div id="terminal-container" class="terminal-viewport" aria-label="Interactive server terminal"></div>
+
+          <!-- BUILT-IN CLAUDE-STYLED VIRTUAL KEYBOARD (MOBILE) -->
+          <div id="claude-virtual-kbd" class="claude-kbd" role="group" aria-label="Built-in Terminal Keyboard">
+            <!-- Row 0: Modifiers, Signals, Arrows & Mode -->
+            <div class="kbd-strip">
+              <button type="button" class="ckey ckey-util" data-seq="&#27;">ESC</button>
+              <button type="button" class="ckey ckey-util" data-seq="&#9;">TAB</button>
+              <button type="button" id="ckey-ctrl" class="ckey ckey-mod" data-mod="ctrl" aria-pressed="false">CTRL</button>
+              <button type="button" id="ckey-alt" class="ckey ckey-mod" data-mod="alt" aria-pressed="false">ALT</button>
+              <button type="button" class="ckey ckey-sig" data-seq="&#3;" title="Ctrl+C">^C</button>
+              <button type="button" class="ckey ckey-sig" data-seq="&#4;" title="Ctrl+D">^D</button>
+              <button type="button" class="ckey ckey-sig" data-seq="&#26;" title="Ctrl+Z">^Z</button>
+              <button type="button" class="ckey ckey-sig" data-seq="&#12;" title="Ctrl+L">^L</button>
+              <button type="button" class="ckey ckey-nav" data-seq="&#27;[A" aria-label="Up">↑</button>
+              <button type="button" class="ckey ckey-nav" data-seq="&#27;[B" aria-label="Down">↓</button>
+              <button type="button" class="ckey ckey-nav" data-seq="&#27;[D" aria-label="Left">←</button>
+              <button type="button" class="ckey ckey-nav" data-seq="&#27;[C" aria-label="Right">→</button>
+              <button type="button" class="ckey ckey-util" data-seq="&#27;[H">HOME</button>
+              <button type="button" class="ckey ckey-util" data-seq="&#27;[F">END</button>
+            </div>
+
+            <!-- Alpha / Numeric Layers -->
+            <div id="kbd-layer-alpha" class="kbd-matrix">
+              <div class="kbd-row">
+                <button type="button" class="ckey ckey-char" data-ch="q">q</button>
+                <button type="button" class="ckey ckey-char" data-ch="w">w</button>
+                <button type="button" class="ckey ckey-char" data-ch="e">e</button>
+                <button type="button" class="ckey ckey-char" data-ch="r">r</button>
+                <button type="button" class="ckey ckey-char" data-ch="t">t</button>
+                <button type="button" class="ckey ckey-char" data-ch="y">y</button>
+                <button type="button" class="ckey ckey-char" data-ch="u">u</button>
+                <button type="button" class="ckey ckey-char" data-ch="i">i</button>
+                <button type="button" class="ckey ckey-char" data-ch="o">o</button>
+                <button type="button" class="ckey ckey-char" data-ch="p">p</button>
+              </div>
+              <div class="kbd-row kbd-row-mid">
+                <button type="button" class="ckey ckey-char" data-ch="a">a</button>
+                <button type="button" class="ckey ckey-char" data-ch="s">s</button>
+                <button type="button" class="ckey ckey-char" data-ch="d">d</button>
+                <button type="button" class="ckey ckey-char" data-ch="f">f</button>
+                <button type="button" class="ckey ckey-char" data-ch="g">g</button>
+                <button type="button" class="ckey ckey-char" data-ch="h">h</button>
+                <button type="button" class="ckey ckey-char" data-ch="j">j</button>
+                <button type="button" class="ckey ckey-char" data-ch="k">k</button>
+                <button type="button" class="ckey ckey-char" data-ch="l">l</button>
+              </div>
+              <div class="kbd-row">
+                <button type="button" id="ckey-shift" class="ckey ckey-wide ckey-mod" data-action="shift" aria-pressed="false" aria-label="Shift">⇧</button>
+                <button type="button" class="ckey ckey-char" data-ch="z">z</button>
+                <button type="button" class="ckey ckey-char" data-ch="x">x</button>
+                <button type="button" class="ckey ckey-char" data-ch="c">c</button>
+                <button type="button" class="ckey ckey-char" data-ch="v">v</button>
+                <button type="button" class="ckey ckey-char" data-ch="b">b</button>
+                <button type="button" class="ckey ckey-char" data-ch="n">n</button>
+                <button type="button" class="ckey ckey-char" data-ch="m">m</button>
+                <button type="button" class="ckey ckey-wide ckey-util" data-seq="&#127;" aria-label="Backspace">⌫</button>
+              </div>
+              <div class="kbd-row">
+                <button type="button" id="ckey-layer-sym" class="ckey ckey-wide ckey-util" data-action="layer-sym">?123</button>
+                <button type="button" class="ckey ckey-sym" data-seq="/">/</button>
+                <button type="button" class="ckey ckey-sym" data-seq="-">-</button>
+                <button type="button" class="ckey ckey-space" data-seq=" ">space</button>
+                <button type="button" class="ckey ckey-sym" data-seq=".">.</button>
+                <button type="button" class="ckey ckey-sym" data-seq="_">_</button>
+                <button type="button" class="ckey ckey-enter" data-seq="&#13;">↵</button>
+              </div>
+            </div>
+
+            <!-- Symbol & Number Layer -->
+            <div id="kbd-layer-sym" class="kbd-matrix hidden">
+              <div class="kbd-row">
+                <button type="button" class="ckey ckey-sym" data-seq="1">1</button>
+                <button type="button" class="ckey ckey-sym" data-seq="2">2</button>
+                <button type="button" class="ckey ckey-sym" data-seq="3">3</button>
+                <button type="button" class="ckey ckey-sym" data-seq="4">4</button>
+                <button type="button" class="ckey ckey-sym" data-seq="5">5</button>
+                <button type="button" class="ckey ckey-sym" data-seq="6">6</button>
+                <button type="button" class="ckey ckey-sym" data-seq="7">7</button>
+                <button type="button" class="ckey ckey-sym" data-seq="8">8</button>
+                <button type="button" class="ckey ckey-sym" data-seq="9">9</button>
+                <button type="button" class="ckey ckey-sym" data-seq="0">0</button>
+              </div>
+              <div class="kbd-row">
+                <button type="button" class="ckey ckey-sym" data-seq="~">~</button>
+                <button type="button" class="ckey ckey-sym" data-seq="|">|</button>
+                <button type="button" class="ckey ckey-sym" data-seq="\">\</button>
+                <button type="button" class="ckey ckey-sym" data-seq="&amp;">&amp;</button>
+                <button type="button" class="ckey ckey-sym" data-seq=";">;</button>
+                <button type="button" class="ckey ckey-sym" data-seq=":">:</button>
+                <button type="button" class="ckey ckey-sym" data-seq="&quot;">"</button>
+                <button type="button" class="ckey ckey-sym" data-seq="'">'</button>
+                <button type="button" class="ckey ckey-sym" data-seq="=">=</button>
+                <button type="button" class="ckey ckey-sym" data-seq="+">+</button>
+              </div>
+              <div class="kbd-row">
+                <button type="button" class="ckey ckey-sym" data-seq="[">[</button>
+                <button type="button" class="ckey ckey-sym" data-seq="]">]</button>
+                <button type="button" class="ckey ckey-sym" data-seq="{">{</button>
+                <button type="button" class="ckey ckey-sym" data-seq="}">}</button>
+                <button type="button" class="ckey ckey-sym" data-seq="(">(</button>
+                <button type="button" class="ckey ckey-sym" data-seq=")">)</button>
+                <button type="button" class="ckey ckey-sym" data-seq="&lt;">&lt;</button>
+                <button type="button" class="ckey ckey-sym" data-seq="&gt;">&gt;</button>
+                <button type="button" class="ckey ckey-wide ckey-util" data-seq="&#127;" aria-label="Backspace">⌫</button>
+              </div>
+              <div class="kbd-row">
+                <button type="button" id="ckey-layer-abc" class="ckey ckey-wide ckey-util" data-action="layer-abc">ABC</button>
+                <button type="button" class="ckey ckey-sym" data-seq="$">$</button>
+                <button type="button" class="ckey ckey-sym" data-seq="*">*</button>
+                <button type="button" class="ckey ckey-space" data-seq=" ">space</button>
+                <button type="button" class="ckey ckey-sym" data-seq="?">?</button>
+                <button type="button" class="ckey ckey-sym" data-seq="!">!</button>
+                <button type="button" class="ckey ckey-enter" data-seq="&#13;">↵</button>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- VIEW 5: ACCOUNTS & ACCESS -->
+      <section id="view-accounts" class="view-panel hidden" role="tabpanel">
+        <div class="accounts-layout">
+          <article class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h3>Configured Dashboard Accounts</h3>
+                <p class="panel-sub">Secondary accounts can be added or edited here. Primary Root Admin is locked to <code>./manage.sh</code> or <code>manage.bat</code>.</p>
+              </div>
+            </div>
+            <div id="accounts-alert" class="alert hidden" role="status"></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Privilege Scope</th>
+                    <th>Updated</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="users-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h3 id="user-form-title">Create Secondary Account</h3>
+                <p class="panel-sub">Add an operator (Admin) or read-only observer (Viewer)</p>
+              </div>
+            </div>
+            <form id="user-form" class="stacked-form">
+              <input type="hidden" id="edit-user-id" value="" />
+              <div class="field-group">
+                <label for="user-form-username">Username</label>
+                <input id="user-form-username" type="text" required minlength="3" maxlength="32" placeholder="ops_user" />
+              </div>
+              <div class="field-group">
+                <label for="user-form-password" id="user-form-password-label">Password</label>
+                <input id="user-form-password" type="password" minlength="4" placeholder="Minimum 4 characters" />
+              </div>
+              <div class="field-group">
+                <label for="user-form-role">Access Role</label>
+                <select id="user-form-role">
+                  <option value="admin">Admin (Metrics + Terminal + Secondary Users)</option>
+                  <option value="viewer">Viewer (Read-Only Metrics)</option>
+                </select>
+              </div>
+              <div class="btn-group">
+                <button type="submit" id="user-form-submit" class="btn btn-primary">Create Account</button>
+                <button type="button" id="user-form-cancel" class="btn btn-secondary hidden">Cancel Edit</button>
+              </div>
+            </form>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <!-- MOBILE BOTTOM TAB BAR -->
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Quick Navigation">
+      <button type="button" class="mobile-nav-item active" data-view="overview">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+        <span>Overview</span>
+      </button>
+
+      <button type="button" class="mobile-nav-item" data-view="storage">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+          <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+          <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+        </svg>
+        <span>Storage</span>
+      </button>
+
+      <button type="button" class="mobile-nav-item" data-view="processes">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+        <span>Processes</span>
+      </button>
+
+      <button type="button" id="mobile-nav-terminal" class="mobile-nav-item" data-view="terminal">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="4 17 10 11 4 5"></polyline>
+          <line x1="12" y1="19" x2="20" y2="19"></line>
+        </svg>
+        <span>Terminal</span>
+      </button>
+
+      <button type="button" id="mobile-nav-accounts" class="mobile-nav-item" data-view="accounts">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
+        <span>Accounts</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

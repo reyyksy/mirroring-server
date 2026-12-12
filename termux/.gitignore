@@ -1,0 +1,8 @@
+/target/
+data/
+*.db
+*.sqlite
+*.log
+.env
+.DS_Store
+Thumbs.db
