@@ -36,17 +36,26 @@ Lightweight, self-hosted server telemetry dashboard, remote web PTY terminal, an
 
 ### Windows (PowerShell / Command Prompt)
 
-1. **Configure the Primary Root Admin account via interactive CLI:**
+1. **Prerequisites (Rust Linker Setup):**
+   Rust on Windows needs a linker to compile `.exe` binaries. If you encounter `error: linker 'link.exe' not found`, switch to the lightweight **GNU toolchain** (no Visual Studio required):
+   ```powershell
+   rustup toolchain install stable-x86_64-pc-windows-gnu
+   rustup default stable-x86_64-pc-windows-gnu
+   winget install BrechtSanders.WinLibs.POSIX.UCRT
+   ```
+   *(Reopen PowerShell after installing so `gcc.exe` is loaded into `PATH`. Alternatively, you can install Visual Studio C++ Build Tools for the default `msvc` target).*
+
+2. **Configure the Primary Root Admin account via interactive CLI:**
    ```bat
    manage.bat
    ```
 
-2. **Run the server (auto-compiles `mirroring-monitor.exe` if needed and serves on port `2026`):**
+3. **Run the server (auto-compiles `mirroring-monitor.exe` if needed and serves on port `2026`):**
    ```bat
    run.bat
    ```
 
-3. **Open in your browser:**
+4. **Open in your browser:**
    ```
    http://<server-ip>:2026
    ```
