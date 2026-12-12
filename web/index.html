@@ -90,7 +90,7 @@
 
       <footer class="login-footer">
         <span class="badge-muted mono">PORT 2026</span>
-        <span>Primary admin credentials are managed via <code>./manage.sh</code></span>
+        <span>Primary admin credentials are managed via <code>./manage.sh</code> or <code>manage.bat</code></span>
       </footer>
     </section>
   </main>
@@ -196,7 +196,7 @@
       <header class="topbar">
         <div class="topbar-left">
           <button id="mobile-menu-btn" type="button" class="btn btn-icon" aria-label="Toggle navigation menu">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="3" y1="6" x2="21" y2="6"></line>
               <line x1="3" y1="12" x2="21" y2="12"></line>
               <line x1="3" y1="18" x2="21" y2="18"></line>
@@ -214,24 +214,24 @@
             <span class="mono" id="live-status-text">LIVE · 2s</span>
           </div>
           <button id="theme-toggle-btn" type="button" class="btn btn-secondary btn-sm theme-toggle-btn" aria-label="Toggle color theme" title="Switch Light / Dark theme">
-            <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="4"></circle>
               <path d="M12 2v2"></path><path d="M12 20v2"></path>
               <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
               <path d="M2 12h2"></path><path d="M20 12h2"></path>
               <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
             </svg>
-            <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
             </svg>
             <span class="theme-label hide-xs">Light</span>
           </button>
-          <button id="toggle-poll-btn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false">
+          <button id="toggle-poll-btn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false" title="Pause or Resume stream">
             <span class="poll-label-full">Pause Stream</span>
             <span class="poll-label-short">Pause</span>
           </button>
-          <button id="manual-refresh-btn" type="button" class="btn btn-secondary btn-sm" aria-label="Refresh telemetry now">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <button id="manual-refresh-btn" type="button" class="btn btn-secondary btn-sm" aria-label="Refresh telemetry now" title="Refresh now">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
               <path d="M21 3v5h-5"></path>
             </svg>
@@ -429,49 +429,161 @@
 
       <!-- VIEW 4: REMOTE TERMINAL -->
       <section id="view-terminal" class="view-panel hidden" role="tabpanel">
-        <article class="panel-card terminal-card">
+        <article id="terminal-card" class="panel-card terminal-card">
           <div class="panel-header terminal-header">
-            <div>
+            <div class="terminal-title-wrap">
               <h3>Interactive Remote PTY Shell</h3>
               <p class="panel-sub">Full-duplex WebSocket terminal bound to host shell</p>
             </div>
-            <div class="btn-group">
+            <div class="btn-group terminal-actions">
               <span id="term-conn-badge" class="status-badge warn">DISCONNECTED</span>
-              <button id="term-reconnect-btn" type="button" class="btn btn-secondary btn-sm">Reconnect</button>
+              <button id="term-kbd-toggle-btn" type="button" class="btn btn-secondary btn-sm mobile-only-inline" aria-pressed="true" title="Show/Hide Built-in Keyboard">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                  <path d="M6 8h.01"></path><path d="M10 8h.01"></path><path d="M14 8h.01"></path><path d="M18 8h.01"></path>
+                  <path d="M8 12h.01"></path><path d="M12 12h.01"></path><path d="M16 12h.01"></path>
+                  <path d="M7 16h10"></path>
+                </svg>
+                <span>Keys</span>
+              </button>
+              <button id="term-fullscreen-btn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false" title="Toggle Fullscreen Terminal">
+                <svg class="icon-expand" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 3 21 3 21 9"></polyline>
+                  <polyline points="9 21 3 21 3 15"></polyline>
+                  <line x1="21" y1="3" x2="14" y2="10"></line>
+                  <line x1="3" y1="21" x2="10" y2="14"></line>
+                </svg>
+                <svg class="icon-compress" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="4 14 10 14 10 20"></polyline>
+                  <polyline points="20 10 14 10 14 4"></polyline>
+                  <line x1="14" y1="10" x2="21" y2="3"></line>
+                  <line x1="3" y1="21" x2="10" y2="14"></line>
+                </svg>
+                <span id="term-fullscreen-label">Full</span>
+              </button>
+              <button id="term-reconnect-btn" type="button" class="btn btn-secondary btn-sm" title="Reconnect PTY">
+                <span class="hide-xs">Reconnect</span>
+                <span class="show-xs">Retry</span>
+              </button>
               <button id="term-clear-btn" type="button" class="btn btn-secondary btn-sm">Clear</button>
             </div>
           </div>
 
           <div id="terminal-container" class="terminal-viewport" aria-label="Interactive server terminal"></div>
 
-          <!-- MOBILE-ONLY TERMINAL MODIFIER & SYMBOL TOOLBAR -->
-          <div id="mobile-term-toolbar" class="mobile-term-toolbar" role="toolbar" aria-label="Mobile Terminal Extra Keys">
-            <div class="term-key-row">
-              <button type="button" class="term-key" data-key="&#27;">ESC</button>
-              <button type="button" class="term-key" data-key="&#9;">TAB</button>
-              <button type="button" id="term-key-ctrl" class="term-key term-key-mod" data-mod="ctrl" aria-pressed="false">CTRL</button>
-              <button type="button" id="term-key-alt" class="term-key term-key-mod" data-mod="alt" aria-pressed="false">ALT</button>
-              <button type="button" class="term-key" data-key="&#27;[A" aria-label="Up Arrow">↑</button>
-              <button type="button" class="term-key" data-key="&#27;[B" aria-label="Down Arrow">↓</button>
-              <button type="button" class="term-key" data-key="&#27;[D" aria-label="Left Arrow">←</button>
-              <button type="button" class="term-key" data-key="&#27;[C" aria-label="Right Arrow">→</button>
-              <button type="button" id="term-key-kbd" class="term-key term-key-accent" aria-label="Focus mobile keyboard">⌨</button>
+          <!-- BUILT-IN CLAUDE-STYLED VIRTUAL KEYBOARD (MOBILE) -->
+          <div id="claude-virtual-kbd" class="claude-kbd" role="group" aria-label="Built-in Terminal Keyboard">
+            <!-- Row 0: Modifiers, Signals, Arrows & Mode -->
+            <div class="kbd-strip">
+              <button type="button" class="ckey ckey-util" data-seq="&#27;">ESC</button>
+              <button type="button" class="ckey ckey-util" data-seq="&#9;">TAB</button>
+              <button type="button" id="ckey-ctrl" class="ckey ckey-mod" data-mod="ctrl" aria-pressed="false">CTRL</button>
+              <button type="button" id="ckey-alt" class="ckey ckey-mod" data-mod="alt" aria-pressed="false">ALT</button>
+              <button type="button" class="ckey ckey-sig" data-seq="&#3;" title="Ctrl+C">^C</button>
+              <button type="button" class="ckey ckey-sig" data-seq="&#4;" title="Ctrl+D">^D</button>
+              <button type="button" class="ckey ckey-sig" data-seq="&#26;" title="Ctrl+Z">^Z</button>
+              <button type="button" class="ckey ckey-sig" data-seq="&#12;" title="Ctrl+L">^L</button>
+              <button type="button" class="ckey ckey-nav" data-seq="&#27;[A" aria-label="Up">↑</button>
+              <button type="button" class="ckey ckey-nav" data-seq="&#27;[B" aria-label="Down">↓</button>
+              <button type="button" class="ckey ckey-nav" data-seq="&#27;[D" aria-label="Left">←</button>
+              <button type="button" class="ckey ckey-nav" data-seq="&#27;[C" aria-label="Right">→</button>
+              <button type="button" class="ckey ckey-util" data-seq="&#27;[H">HOME</button>
+              <button type="button" class="ckey ckey-util" data-seq="&#27;[F">END</button>
             </div>
-            <div class="term-key-row">
-              <button type="button" class="term-key term-key-sig" data-key="&#3;" title="Ctrl+C (Interrupt)">^C</button>
-              <button type="button" class="term-key term-key-sig" data-key="&#4;" title="Ctrl+D (EOF / Exit)">^D</button>
-              <button type="button" class="term-key term-key-sig" data-key="&#26;" title="Ctrl+Z (Suspend)">^Z</button>
-              <button type="button" class="term-key term-key-sig" data-key="&#12;" title="Ctrl+L (Clear)">^L</button>
-              <button type="button" class="term-key" data-key="/">/</button>
-              <button type="button" class="term-key" data-key="-">-</button>
-              <button type="button" class="term-key" data-key="|">|</button>
-              <button type="button" class="term-key" data-key="~">~</button>
-              <button type="button" class="term-key" data-key="\">\</button>
-              <button type="button" class="term-key" data-key="&amp;">&amp;</button>
-              <button type="button" class="term-key" data-key="&gt;">&gt;</button>
-              <button type="button" class="term-key" data-key="*">*</button>
-              <button type="button" class="term-key" data-key="&#27;[H">HOME</button>
-              <button type="button" class="term-key" data-key="&#27;[F">END</button>
+
+            <!-- Alpha / Numeric Layers -->
+            <div id="kbd-layer-alpha" class="kbd-matrix">
+              <div class="kbd-row">
+                <button type="button" class="ckey ckey-char" data-ch="q">q</button>
+                <button type="button" class="ckey ckey-char" data-ch="w">w</button>
+                <button type="button" class="ckey ckey-char" data-ch="e">e</button>
+                <button type="button" class="ckey ckey-char" data-ch="r">r</button>
+                <button type="button" class="ckey ckey-char" data-ch="t">t</button>
+                <button type="button" class="ckey ckey-char" data-ch="y">y</button>
+                <button type="button" class="ckey ckey-char" data-ch="u">u</button>
+                <button type="button" class="ckey ckey-char" data-ch="i">i</button>
+                <button type="button" class="ckey ckey-char" data-ch="o">o</button>
+                <button type="button" class="ckey ckey-char" data-ch="p">p</button>
+              </div>
+              <div class="kbd-row kbd-row-mid">
+                <button type="button" class="ckey ckey-char" data-ch="a">a</button>
+                <button type="button" class="ckey ckey-char" data-ch="s">s</button>
+                <button type="button" class="ckey ckey-char" data-ch="d">d</button>
+                <button type="button" class="ckey ckey-char" data-ch="f">f</button>
+                <button type="button" class="ckey ckey-char" data-ch="g">g</button>
+                <button type="button" class="ckey ckey-char" data-ch="h">h</button>
+                <button type="button" class="ckey ckey-char" data-ch="j">j</button>
+                <button type="button" class="ckey ckey-char" data-ch="k">k</button>
+                <button type="button" class="ckey ckey-char" data-ch="l">l</button>
+              </div>
+              <div class="kbd-row">
+                <button type="button" id="ckey-shift" class="ckey ckey-wide ckey-mod" data-action="shift" aria-pressed="false" aria-label="Shift">⇧</button>
+                <button type="button" class="ckey ckey-char" data-ch="z">z</button>
+                <button type="button" class="ckey ckey-char" data-ch="x">x</button>
+                <button type="button" class="ckey ckey-char" data-ch="c">c</button>
+                <button type="button" class="ckey ckey-char" data-ch="v">v</button>
+                <button type="button" class="ckey ckey-char" data-ch="b">b</button>
+                <button type="button" class="ckey ckey-char" data-ch="n">n</button>
+                <button type="button" class="ckey ckey-char" data-ch="m">m</button>
+                <button type="button" class="ckey ckey-wide ckey-util" data-seq="&#127;" aria-label="Backspace">⌫</button>
+              </div>
+              <div class="kbd-row">
+                <button type="button" id="ckey-layer-sym" class="ckey ckey-wide ckey-util" data-action="layer-sym">?123</button>
+                <button type="button" class="ckey ckey-sym" data-seq="/">/</button>
+                <button type="button" class="ckey ckey-sym" data-seq="-">-</button>
+                <button type="button" class="ckey ckey-space" data-seq=" ">space</button>
+                <button type="button" class="ckey ckey-sym" data-seq=".">.</button>
+                <button type="button" class="ckey ckey-sym" data-seq="_">_</button>
+                <button type="button" class="ckey ckey-enter" data-seq="&#13;">↵</button>
+              </div>
+            </div>
+
+            <!-- Symbol & Number Layer -->
+            <div id="kbd-layer-sym" class="kbd-matrix hidden">
+              <div class="kbd-row">
+                <button type="button" class="ckey ckey-sym" data-seq="1">1</button>
+                <button type="button" class="ckey ckey-sym" data-seq="2">2</button>
+                <button type="button" class="ckey ckey-sym" data-seq="3">3</button>
+                <button type="button" class="ckey ckey-sym" data-seq="4">4</button>
+                <button type="button" class="ckey ckey-sym" data-seq="5">5</button>
+                <button type="button" class="ckey ckey-sym" data-seq="6">6</button>
+                <button type="button" class="ckey ckey-sym" data-seq="7">7</button>
+                <button type="button" class="ckey ckey-sym" data-seq="8">8</button>
+                <button type="button" class="ckey ckey-sym" data-seq="9">9</button>
+                <button type="button" class="ckey ckey-sym" data-seq="0">0</button>
+              </div>
+              <div class="kbd-row">
+                <button type="button" class="ckey ckey-sym" data-seq="~">~</button>
+                <button type="button" class="ckey ckey-sym" data-seq="|">|</button>
+                <button type="button" class="ckey ckey-sym" data-seq="\">\</button>
+                <button type="button" class="ckey ckey-sym" data-seq="&amp;">&amp;</button>
+                <button type="button" class="ckey ckey-sym" data-seq=";">;</button>
+                <button type="button" class="ckey ckey-sym" data-seq=":">:</button>
+                <button type="button" class="ckey ckey-sym" data-seq="&quot;">"</button>
+                <button type="button" class="ckey ckey-sym" data-seq="'">'</button>
+                <button type="button" class="ckey ckey-sym" data-seq="=">=</button>
+                <button type="button" class="ckey ckey-sym" data-seq="+">+</button>
+              </div>
+              <div class="kbd-row">
+                <button type="button" class="ckey ckey-sym" data-seq="[">[</button>
+                <button type="button" class="ckey ckey-sym" data-seq="]">]</button>
+                <button type="button" class="ckey ckey-sym" data-seq="{">{</button>
+                <button type="button" class="ckey ckey-sym" data-seq="}">}</button>
+                <button type="button" class="ckey ckey-sym" data-seq="(">(</button>
+                <button type="button" class="ckey ckey-sym" data-seq=")">)</button>
+                <button type="button" class="ckey ckey-sym" data-seq="&lt;">&lt;</button>
+                <button type="button" class="ckey ckey-sym" data-seq="&gt;">&gt;</button>
+                <button type="button" class="ckey ckey-wide ckey-util" data-seq="&#127;" aria-label="Backspace">⌫</button>
+              </div>
+              <div class="kbd-row">
+                <button type="button" id="ckey-layer-abc" class="ckey ckey-wide ckey-util" data-action="layer-abc">ABC</button>
+                <button type="button" class="ckey ckey-sym" data-seq="$">$</button>
+                <button type="button" class="ckey ckey-sym" data-seq="*">*</button>
+                <button type="button" class="ckey ckey-space" data-seq=" ">space</button>
+                <button type="button" class="ckey ckey-sym" data-seq="?">?</button>
+                <button type="button" class="ckey ckey-sym" data-seq="!">!</button>
+                <button type="button" class="ckey ckey-enter" data-seq="&#13;">↵</button>
+              </div>
             </div>
           </div>
         </article>
@@ -484,7 +596,7 @@
             <div class="panel-header">
               <div>
                 <h3>Configured Dashboard Accounts</h3>
-                <p class="panel-sub">Secondary accounts can be added or edited here. Primary Root Admin is locked to <code>./manage.sh</code>.</p>
+                <p class="panel-sub">Secondary accounts can be added or edited here. Primary Root Admin is locked to <code>./manage.sh</code> or <code>manage.bat</code>.</p>
               </div>
             </div>
             <div id="accounts-alert" class="alert hidden" role="status"></div>
@@ -541,7 +653,7 @@
     <!-- MOBILE BOTTOM TAB BAR -->
     <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Quick Navigation">
       <button type="button" class="mobile-nav-item active" data-view="overview">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
           <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
           <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
@@ -551,7 +663,7 @@
       </button>
 
       <button type="button" class="mobile-nav-item" data-view="storage">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
           <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
           <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
@@ -560,14 +672,14 @@
       </button>
 
       <button type="button" class="mobile-nav-item" data-view="processes">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
         </svg>
         <span>Processes</span>
       </button>
 
       <button type="button" id="mobile-nav-terminal" class="mobile-nav-item" data-view="terminal">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="4 17 10 11 4 5"></polyline>
           <line x1="12" y1="19" x2="20" y2="19"></line>
         </svg>
@@ -575,7 +687,7 @@
       </button>
 
       <button type="button" id="mobile-nav-accounts" class="mobile-nav-item" data-view="accounts">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
           <circle cx="9" cy="7" r="4"></circle>
           <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>

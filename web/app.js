@@ -13,9 +13,16 @@
     termWs: null,
     ctrlActive: false,
     altActive: false,
+    shiftActive: false,
+    termFullscreen: false,
+    kbdVisible: true,
   };
 
   const $ = (id) => document.getElementById(id);
+
+  function isMobileViewport() {
+    return window.innerWidth <= 768;
+  }
 
   // Theme Management (Anthropic / Claude Dark & Light)
   function getTerminalTheme(theme) {
@@ -123,6 +130,7 @@
     state.user = null;
     localStorage.removeItem('mirroring_token');
     stopPolling();
+    setTerminalFullscreen(false);
     disconnectTerminal();
     closeMobileSidebar();
     $('app-shell').classList.add('hidden');
@@ -245,6 +253,10 @@
   };
 
   function switchView(view) {
+    if (view !== 'terminal' && state.termFullscreen) {
+      setTerminalFullscreen(false);
+    }
+
     document.querySelectorAll('.nav-item').forEach((n) => {
       const active = n.dataset.view === view;
       n.classList.toggle('active', active);
@@ -418,10 +430,10 @@
             <td class="mono">${formatBytes(d.available_bytes)}</td>
             <td>
               <div style="display:flex;align-items:center;gap:8px;">
-                <div class="progress-track" style="flex:1;min-width:64px;">
+                <div class="progress-track" style="flex:1;min-width:60px;">
                   <div class="progress-fill ${cls}" style="width:${Math.min(100, d.usage_percent)}%"></div>
                 </div>
-                <span class="mono" style="font-size:12px;width:44px;text-align:right;">${d.usage_percent.toFixed(1)}%</span>
+                <span class="mono" style="font-size:11px;width:42px;text-align:right;">${d.usage_percent.toFixed(1)}%</span>
               </div>
             </td>
           </tr>
@@ -456,7 +468,7 @@
           return `
             <div class="sensor-tile">
               <div class="kpi-label">${escapeHtml(t.label)}</div>
-              <div class="kpi-value mono" style="font-size:18px;margin-top:4px;">${val}</div>
+              <div class="kpi-value mono" style="font-size:16px;margin-top:3px;">${val}</div>
             </div>
           `;
         })
@@ -513,17 +525,16 @@
 
     const w = rect.width;
     const h = rect.height;
-    const padL = 36;
-    const padR = 12;
-    const padT = 12;
-    const padB = 22;
+    const padL = 34;
+    const padR = 10;
+    const padT = 10;
+    const padB = 20;
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
 
     ctx.clearRect(0, 0, w, h);
 
-    // Horizontal grid & Y labels
-    ctx.font = '11px "JetBrains Mono", monospace';
+    ctx.font = '10.5px "JetBrains Mono", monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     [0, 25, 50, 75, 100].forEach((pct) => {
@@ -536,7 +547,7 @@
       ctx.stroke();
 
       ctx.fillStyle = labelColor;
-      ctx.fillText(`${pct}%`, padL - 6, y);
+      ctx.fillText(`${pct}%`, padL - 5, y);
     });
 
     const samples = state.history;
@@ -545,7 +556,6 @@
     const stepX = plotW / (state.maxSamples - 1);
     const startOffset = state.maxSamples - samples.length;
 
-    // CPU Area + Line
     ctx.beginPath();
     samples.forEach((pt, idx) => {
       const x = padL + (startOffset + idx) * stepX;
@@ -565,7 +575,6 @@
     ctx.fillStyle = cpuFill;
     ctx.fill();
 
-    // RAM Dashed Line
     ctx.save();
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
@@ -590,6 +599,7 @@
 
   window.addEventListener('resize', () => {
     drawTelemetryChart();
+    syncMobileNativeKeyboardPolicy();
     refitTerminal();
   });
 
@@ -599,10 +609,82 @@
     });
   }
 
-  // Mobile Terminal Modifier Helpers (Ctrl / Alt one-shot sticky keys)
-  function updateModifierButtons() {
-    const ctrlBtn = $('term-key-ctrl');
-    const altBtn = $('term-key-alt');
+  // Terminal Fullscreen Mode
+  function setTerminalFullscreen(enabled) {
+    state.termFullscreen = Boolean(enabled);
+    const card = $('terminal-card');
+    const btn = $('term-fullscreen-btn');
+    const lbl = $('term-fullscreen-label');
+    if (card) {
+      card.classList.toggle('is-fullscreen', state.termFullscreen);
+    }
+    if (btn) {
+      btn.setAttribute('aria-pressed', state.termFullscreen ? 'true' : 'false');
+      btn.classList.toggle('is-active', state.termFullscreen);
+    }
+    if (lbl) {
+      lbl.textContent = state.termFullscreen ? 'Exit' : 'Full';
+    }
+    document.body.style.overflow = state.termFullscreen ? 'hidden' : '';
+    setTimeout(refitTerminal, 40);
+  }
+
+  if ($('term-fullscreen-btn')) {
+    $('term-fullscreen-btn').addEventListener('click', () => {
+      setTerminalFullscreen(!state.termFullscreen);
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.termFullscreen && !isMobileViewport()) {
+      setTerminalFullscreen(false);
+    }
+  });
+
+  // Show / Hide Built-in Virtual Keyboard on Mobile
+  function setVirtualKeyboardVisible(visible) {
+    state.kbdVisible = Boolean(visible);
+    const card = $('terminal-card');
+    const btn = $('term-kbd-toggle-btn');
+    if (card) {
+      card.classList.toggle('kbd-collapsed', !state.kbdVisible);
+    }
+    if (btn) {
+      btn.setAttribute('aria-pressed', state.kbdVisible ? 'true' : 'false');
+      btn.classList.toggle('is-active', state.kbdVisible);
+    }
+    setTimeout(refitTerminal, 40);
+  }
+
+  if ($('term-kbd-toggle-btn')) {
+    $('term-kbd-toggle-btn').classList.add('is-active');
+    $('term-kbd-toggle-btn').addEventListener('click', () => {
+      setVirtualKeyboardVisible(!state.kbdVisible);
+    });
+  }
+
+  // Suppress OS Mobile Keyboard when Built-in Virtual Keyboard is active
+  function syncMobileNativeKeyboardPolicy() {
+    const container = $('terminal-container');
+    if (!container) return;
+    const helperTextarea = container.querySelector('.xterm-helper-textarea');
+    if (!helperTextarea) return;
+
+    if (isMobileViewport()) {
+      helperTextarea.setAttribute('inputmode', 'none');
+      helperTextarea.setAttribute('readonly', 'readonly');
+    } else {
+      helperTextarea.removeAttribute('inputmode');
+      helperTextarea.removeAttribute('readonly');
+    }
+  }
+
+  // Built-in Claude Virtual Keyboard State & Key Encoding
+  function updateKeyboardKeyStates() {
+    const ctrlBtn = $('ckey-ctrl');
+    const altBtn = $('ckey-alt');
+    const shiftBtn = $('ckey-shift');
+
     if (ctrlBtn) {
       ctrlBtn.classList.toggle('active', state.ctrlActive);
       ctrlBtn.setAttribute('aria-pressed', state.ctrlActive ? 'true' : 'false');
@@ -611,32 +693,39 @@
       altBtn.classList.toggle('active', state.altActive);
       altBtn.setAttribute('aria-pressed', state.altActive ? 'true' : 'false');
     }
-  }
-
-  function clearTerminalModifiers() {
-    if (state.ctrlActive || state.altActive) {
-      state.ctrlActive = false;
-      state.altActive = false;
-      updateModifierButtons();
+    if (shiftBtn) {
+      shiftBtn.classList.toggle('active', state.shiftActive);
+      shiftBtn.setAttribute('aria-pressed', state.shiftActive ? 'true' : 'false');
     }
+
+    document.querySelectorAll('#kbd-layer-alpha .ckey-char').forEach((btn) => {
+      const base = btn.dataset.ch || '';
+      btn.textContent = state.shiftActive ? base.toUpperCase() : base.toLowerCase();
+    });
   }
 
-  function applyModifiersToInput(data) {
-    if (!data) return data;
-    let out = data;
+  function clearVirtualModifiers() {
+    state.ctrlActive = false;
+    state.altActive = false;
+    state.shiftActive = false;
+    updateKeyboardKeyStates();
+  }
+
+  function encodeVirtualInput(raw) {
+    if (!raw) return raw;
+    let out = raw;
 
     if (state.ctrlActive) {
       if (out.length === 1) {
-        const ch = out;
-        const upper = ch.toUpperCase();
+        const upper = out.toUpperCase();
         const code = upper.charCodeAt(0);
         if (code >= 64 && code <= 95) {
           out = String.fromCharCode(code - 64);
-        } else if (ch === ' ') {
+        } else if (out === ' ') {
           out = '\x00';
-        } else if (ch === '-' || ch === '/') {
+        } else if (out === '-' || out === '/') {
           out = '\x1f';
-        } else if (ch === '?') {
+        } else if (out === '?') {
           out = '\x7f';
         }
       }
@@ -648,7 +737,7 @@
       state.altActive = false;
     }
 
-    updateModifierButtons();
+    updateKeyboardKeyStates();
     return out;
   }
 
@@ -658,41 +747,59 @@
     }
   }
 
-  // Wire Mobile Terminal Extra Key Toolbar
-  const mobileToolbar = $('mobile-term-toolbar');
-  if (mobileToolbar) {
-    mobileToolbar.addEventListener('pointerdown', (e) => {
-      const btn = e.target.closest('.term-key');
+  const claudeKbd = $('claude-virtual-kbd');
+  if (claudeKbd) {
+    claudeKbd.addEventListener('pointerdown', (e) => {
+      const btn = e.target.closest('.ckey');
       if (!btn) return;
-      // Prevent mobile keyboard from dismissing when tapping virtual modifier keys
       e.preventDefault();
 
       const mod = btn.dataset.mod;
       if (mod === 'ctrl') {
         state.ctrlActive = !state.ctrlActive;
-        updateModifierButtons();
-        if (state.term) state.term.focus();
+        updateKeyboardKeyStates();
         return;
       }
       if (mod === 'alt') {
         state.altActive = !state.altActive;
-        updateModifierButtons();
-        if (state.term) state.term.focus();
+        updateKeyboardKeyStates();
         return;
       }
 
-      if (btn.id === 'term-key-kbd') {
-        if (state.term) state.term.focus();
+      const action = btn.dataset.action;
+      if (action === 'shift') {
+        state.shiftActive = !state.shiftActive;
+        updateKeyboardKeyStates();
+        return;
+      }
+      if (action === 'layer-sym') {
+        $('kbd-layer-alpha').classList.add('hidden');
+        $('kbd-layer-sym').classList.remove('hidden');
+        return;
+      }
+      if (action === 'layer-abc') {
+        $('kbd-layer-sym').classList.add('hidden');
+        $('kbd-layer-alpha').classList.remove('hidden');
         return;
       }
 
-      const keySeq = btn.dataset.key;
-      if (keySeq) {
-        const processed = (state.ctrlActive || state.altActive)
-          ? applyModifiersToInput(keySeq)
-          : keySeq;
-        sendRawTerminalBytes(processed);
-        if (state.term) state.term.focus();
+      const ch = btn.dataset.ch;
+      if (ch) {
+        const charToSend = state.shiftActive ? ch.toUpperCase() : ch.toLowerCase();
+        if (state.shiftActive) {
+          state.shiftActive = false;
+        }
+        const finalSeq = encodeVirtualInput(charToSend);
+        sendRawTerminalBytes(finalSeq);
+        return;
+      }
+
+      const seq = btn.dataset.seq;
+      if (seq) {
+        const finalSeq = (state.ctrlActive || state.altActive)
+          ? encodeVirtualInput(seq)
+          : seq;
+        sendRawTerminalBytes(finalSeq);
       }
     });
   }
@@ -700,11 +807,11 @@
   // Web Terminal (xterm.js + WebSocket PTY)
   function initTerminal() {
     if (!state.term && window.Terminal) {
-      const isMobile = window.innerWidth <= 768;
+      const mobile = isMobileViewport();
       state.term = new window.Terminal({
         cursorBlink: true,
         fontFamily: '"JetBrains Mono", monospace',
-        fontSize: isMobile ? 12 : 13,
+        fontSize: mobile ? 11.5 : 13,
         theme: getTerminalTheme(state.theme),
       });
       if (window.FitAddon) {
@@ -712,13 +819,17 @@
         state.term.loadAddon(state.fitAddon);
       }
       state.term.open($('terminal-container'));
+      syncMobileNativeKeyboardPolicy();
+
       state.term.onData((data) => {
         const finalData = (state.ctrlActive || state.altActive)
-          ? applyModifiersToInput(data)
+          ? encodeVirtualInput(data)
           : data;
         sendRawTerminalBytes(finalData);
       });
     }
+
+    syncMobileNativeKeyboardPolicy();
 
     if (state.fitAddon) {
       setTimeout(() => {
@@ -746,7 +857,7 @@
 
   function connectTerminal() {
     disconnectTerminal();
-    clearTerminalModifiers();
+    clearVirtualModifiers();
     const badge = $('term-conn-badge');
     badge.className = 'status-badge warn';
     badge.textContent = 'CONNECTING';
@@ -762,7 +873,9 @@
       badge.textContent = 'CONNECTED';
       if (state.fitAddon) state.fitAddon.fit();
       sendTerminalResize();
-      if (state.term) state.term.focus();
+      if (state.term && !isMobileViewport()) {
+        state.term.focus();
+      }
     };
 
     ws.onmessage = (ev) => {
@@ -832,7 +945,7 @@
           const updated = new Date(u.updated_at).toLocaleDateString();
 
           const actions = u.is_primary
-            ? `<span class="meta-line mono">Managed via ./manage.sh</span>`
+            ? `<span class="meta-line mono">Managed via CLI</span>`
             : `<div class="btn-group">
                  <button class="btn btn-secondary btn-sm" data-edit-id="${escapeHtml(u.id)}" data-edit-name="${escapeHtml(u.username)}" data-edit-role="${escapeHtml(u.role)}">Edit</button>
                  <button class="btn btn-danger btn-sm" data-del-id="${escapeHtml(u.id)}" data-del-name="${escapeHtml(u.username)}">Delete</button>

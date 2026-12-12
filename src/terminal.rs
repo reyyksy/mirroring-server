@@ -17,6 +17,58 @@ enum ClientPtyMsg {
     Ping,
 }
 
+fn detect_default_shell() -> (String, Vec<String>) {
+    if let Ok(custom) = std::env::var("MIRRORING_SHELL") {
+        let trimmed = custom.trim();
+        if !trimmed.is_empty() {
+            return (trimmed.to_string(), Vec::new());
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        // Prefer PowerShell 7 (pwsh.exe), then Windows PowerShell (powershell.exe), fallback to cmd.exe
+        if let Ok(path_var) = std::env::var("PATH") {
+            for dir in std::env::split_paths(&path_var) {
+                let pwsh = dir.join("pwsh.exe");
+                if pwsh.is_file() {
+                    return (
+                        pwsh.to_string_lossy().into_owned(),
+                        vec!["-NoLogo".to_string()],
+                    );
+                }
+            }
+        }
+        let sys_root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
+        let win_ps = format!(
+            r"{}\System32\WindowsPowerShell\v1.0\powershell.exe",
+            sys_root
+        );
+        if std::path::Path::new(&win_ps).is_file() {
+            return (win_ps, vec!["-NoLogo".to_string()]);
+        }
+        let comspec = std::env::var("ComSpec")
+            .unwrap_or_else(|_| format!(r"{}\System32\cmd.exe", sys_root));
+        return (comspec, Vec::new());
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let shell = std::env::var("SHELL")
+            .ok()
+            .filter(|s| !s.is_empty() && std::path::Path::new(s).exists())
+            .or_else(|| {
+                if std::path::Path::new("/bin/bash").exists() {
+                    Some("/bin/bash".to_string())
+                } else {
+                    Some("/bin/sh".to_string())
+                }
+            })
+            .unwrap_or_else(|| "/bin/sh".to_string());
+        (shell, Vec::new())
+    }
+}
+
 pub async fn handle_terminal_ws(socket: WebSocket, username: String) {
     let pty_system = native_pty_system();
     let pair = match pty_system.openpty(PtySize {
@@ -32,19 +84,12 @@ pub async fn handle_terminal_ws(socket: WebSocket, username: String) {
         }
     };
 
-    let shell = std::env::var("SHELL")
-        .ok()
-        .filter(|s| !s.is_empty() && std::path::Path::new(s).exists())
-        .or_else(|| {
-            if std::path::Path::new("/bin/bash").exists() {
-                Some("/bin/bash".to_string())
-            } else {
-                Some("/bin/sh".to_string())
-            }
-        })
-        .unwrap_or_else(|| "/bin/sh".to_string());
+    let (shell, shell_args) = detect_default_shell();
 
     let mut cmd = CommandBuilder::new(&shell);
+    for arg in &shell_args {
+        cmd.arg(arg);
+    }
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
     if let Ok(cwd) = std::env::current_dir() {
@@ -78,7 +123,10 @@ pub async fn handle_terminal_ws(socket: WebSocket, username: String) {
         }
     };
 
-    info!("Web terminal session started for user '{}'", username);
+    info!(
+        "Web terminal session started for user '{}' using '{}'",
+        username, shell
+    );
 
     let (tx_out, mut rx_out) = mpsc::unbounded_channel::<Message>();
     let (tx_in, mut rx_in) = mpsc::unbounded_channel::<Vec<u8>>();
