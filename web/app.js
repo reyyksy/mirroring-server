@@ -1,6 +1,7 @@
 (() => {
   const state = {
     token: localStorage.getItem('mirroring_token') || '',
+    theme: localStorage.getItem('mirroring_theme') === 'light' ? 'light' : 'dark',
     user: null,
     polling: true,
     pollTimer: null,
@@ -10,9 +11,60 @@
     term: null,
     fitAddon: null,
     termWs: null,
+    ctrlActive: false,
+    altActive: false,
   };
 
   const $ = (id) => document.getElementById(id);
+
+  // Theme Management (Anthropic / Claude Dark & Light)
+  function getTerminalTheme(theme) {
+    if (theme === 'light') {
+      return {
+        background: '#1c1b19',
+        foreground: '#f4f3ee',
+        cursor: '#d97757',
+        cursorAccent: '#1c1b19',
+        selectionBackground: 'rgba(217, 119, 87, 0.34)',
+      };
+    }
+    return {
+      background: '#141413',
+      foreground: '#f4f3ee',
+      cursor: '#d97757',
+      cursorAccent: '#141413',
+      selectionBackground: 'rgba(217, 119, 87, 0.32)',
+    };
+  }
+
+  function applyTheme(theme) {
+    state.theme = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.classList.remove('dark', 'light');
+    document.documentElement.classList.add(state.theme);
+    try {
+      localStorage.setItem('mirroring_theme', state.theme);
+    } catch (_) {}
+
+    const nextLabel = state.theme === 'dark' ? 'Light' : 'Dark';
+    document.querySelectorAll('.theme-label').forEach((el) => {
+      el.textContent = nextLabel;
+    });
+
+    if (state.term) {
+      state.term.options.theme = getTerminalTheme(state.theme);
+    }
+    drawTelemetryChart();
+  }
+
+  function toggleTheme() {
+    applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+  }
+
+  applyTheme(state.theme);
+
+  document.querySelectorAll('.theme-toggle-btn').forEach((btn) => {
+    btn.addEventListener('click', toggleTheme);
+  });
 
   function formatBytes(bytes) {
     if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
@@ -72,6 +124,7 @@
     localStorage.removeItem('mirroring_token');
     stopPolling();
     disconnectTerminal();
+    closeMobileSidebar();
     $('app-shell').classList.add('hidden');
     $('login-screen').classList.remove('hidden');
   }
@@ -96,6 +149,12 @@
 
     $('nav-terminal').classList.toggle('hidden', !user.can_use_terminal);
     $('nav-accounts').classList.toggle('hidden', !user.can_manage_users);
+    if ($('mobile-nav-terminal')) {
+      $('mobile-nav-terminal').classList.toggle('hidden', !user.can_use_terminal);
+    }
+    if ($('mobile-nav-accounts')) {
+      $('mobile-nav-accounts').classList.toggle('hidden', !user.can_manage_users);
+    }
 
     $('login-screen').classList.add('hidden');
     $('app-shell').classList.remove('hidden');
@@ -145,7 +204,38 @@
     handleUnauthorized();
   });
 
-  // Navigation
+  // Mobile Sidebar Drawer Controls
+  function openMobileSidebar() {
+    $('sidebar').classList.add('open');
+    if ($('sidebar-backdrop')) {
+      $('sidebar-backdrop').classList.remove('hidden');
+    }
+  }
+
+  function closeMobileSidebar() {
+    $('sidebar').classList.remove('open');
+    if ($('sidebar-backdrop')) {
+      $('sidebar-backdrop').classList.add('hidden');
+    }
+  }
+
+  $('mobile-menu-btn').addEventListener('click', () => {
+    if ($('sidebar').classList.contains('open')) {
+      closeMobileSidebar();
+    } else {
+      openMobileSidebar();
+    }
+  });
+
+  if ($('sidebar-close-btn')) {
+    $('sidebar-close-btn').addEventListener('click', closeMobileSidebar);
+  }
+
+  if ($('sidebar-backdrop')) {
+    $('sidebar-backdrop').addEventListener('click', closeMobileSidebar);
+  }
+
+  // Navigation (Desktop Sidebar + Mobile Bottom Tab Bar)
   const viewTitles = {
     overview: 'Overview & Metrics',
     storage: 'Storage & Network',
@@ -154,29 +244,39 @@
     accounts: 'Accounts & Access',
   };
 
-  document.querySelectorAll('.nav-item').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const view = btn.dataset.view;
-      document.querySelectorAll('.nav-item').forEach((n) => {
-        n.classList.toggle('active', n === btn);
-        n.setAttribute('aria-selected', n === btn ? 'true' : 'false');
-      });
-      document.querySelectorAll('.view-panel').forEach((p) => {
-        p.classList.toggle('hidden', p.id !== `view-${view}`);
-      });
-      $('view-title').textContent = viewTitles[view] || 'Console';
-      $('sidebar').classList.remove('open');
-
-      if (view === 'terminal') {
-        initTerminal();
-      } else if (view === 'accounts') {
-        loadUsers();
-      }
+  function switchView(view) {
+    document.querySelectorAll('.nav-item').forEach((n) => {
+      const active = n.dataset.view === view;
+      n.classList.toggle('active', active);
+      n.setAttribute('aria-selected', active ? 'true' : 'false');
     });
+
+    document.querySelectorAll('.mobile-nav-item').forEach((m) => {
+      m.classList.toggle('active', m.dataset.view === view);
+    });
+
+    document.querySelectorAll('.view-panel').forEach((p) => {
+      p.classList.toggle('hidden', p.id !== `view-${view}`);
+    });
+
+    $('view-title').textContent = viewTitles[view] || 'Console';
+    closeMobileSidebar();
+
+    if (view === 'overview') {
+      requestAnimationFrame(drawTelemetryChart);
+    } else if (view === 'terminal') {
+      initTerminal();
+    } else if (view === 'accounts') {
+      loadUsers();
+    }
+  }
+
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
   });
 
-  $('mobile-menu-btn').addEventListener('click', () => {
-    $('sidebar').classList.toggle('open');
+  document.querySelectorAll('.mobile-nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
   });
 
   // Polling Controls
@@ -184,16 +284,20 @@
     state.polling = !state.polling;
     const pill = $('live-status-pill');
     const btn = $('toggle-poll-btn');
+    const fullLabel = btn.querySelector('.poll-label-full');
+    const shortLabel = btn.querySelector('.poll-label-short');
     if (state.polling) {
       pill.classList.remove('paused');
       $('live-status-text').textContent = 'LIVE · 2s';
-      btn.textContent = 'Pause Stream';
+      if (fullLabel) fullLabel.textContent = 'Pause Stream';
+      if (shortLabel) shortLabel.textContent = 'Pause';
       btn.setAttribute('aria-pressed', 'false');
       fetchMetrics();
     } else {
       pill.classList.add('paused');
       $('live-status-text').textContent = 'PAUSED';
-      btn.textContent = 'Resume Stream';
+      if (fullLabel) fullLabel.textContent = 'Resume Stream';
+      if (shortLabel) shortLabel.textContent = 'Resume';
       btn.setAttribute('aria-pressed', 'true');
     }
   });
@@ -314,7 +418,7 @@
             <td class="mono">${formatBytes(d.available_bytes)}</td>
             <td>
               <div style="display:flex;align-items:center;gap:8px;">
-                <div class="progress-track" style="flex:1;">
+                <div class="progress-track" style="flex:1;min-width:64px;">
                   <div class="progress-fill ${cls}" style="width:${Math.min(100, d.usage_percent)}%"></div>
                 </div>
                 <span class="mono" style="font-size:12px;width:44px;text-align:right;">${d.usage_percent.toFixed(1)}%</span>
@@ -387,7 +491,7 @@
     if (state.lastSnapshot) renderProcesses(state.lastSnapshot.top_processes);
   });
 
-  // Streaming Canvas Chart
+  // Streaming Canvas Chart (Theme-Aware Anthropic Terracotta & Warm Amber)
   function drawTelemetryChart() {
     const canvas = $('telemetry-chart');
     if (!canvas) return;
@@ -399,6 +503,13 @@
     canvas.height = rect.height * dpr;
     const ctx = canvas.getContext('2d');
     ctx.scale(dpr, dpr);
+
+    const isLight = state.theme === 'light';
+    const gridColor = isLight ? 'rgba(25, 25, 24, 0.08)' : 'rgba(235, 230, 220, 0.10)';
+    const labelColor = isLight ? '#66635b' : '#a8a49b';
+    const cpuStroke = isLight ? '#c96442' : '#d97757';
+    const cpuFill = isLight ? 'rgba(201, 100, 66, 0.14)' : 'rgba(217, 119, 87, 0.16)';
+    const ramStroke = isLight ? '#7a6855' : '#e2b170';
 
     const w = rect.width;
     const h = rect.height;
@@ -412,19 +523,19 @@
     ctx.clearRect(0, 0, w, h);
 
     // Horizontal grid & Y labels
-    ctx.font = '11px "Fira Code", monospace';
+    ctx.font = '11px "JetBrains Mono", monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     [0, 25, 50, 75, 100].forEach((pct) => {
       const y = padT + plotH - (pct / 100) * plotH;
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.strokeStyle = gridColor;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(padL, y);
       ctx.lineTo(w - padR, y);
       ctx.stroke();
 
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = labelColor;
       ctx.fillText(`${pct}%`, padL - 6, y);
     });
 
@@ -442,7 +553,7 @@
       if (idx === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
-    ctx.strokeStyle = '#22c55e';
+    ctx.strokeStyle = cpuStroke;
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -451,7 +562,7 @@
     ctx.lineTo(lastX, padT + plotH);
     ctx.lineTo(firstX, padT + plotH);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(34, 197, 94, 0.14)';
+    ctx.fillStyle = cpuFill;
     ctx.fill();
 
     // RAM Dashed Line
@@ -464,33 +575,137 @@
       if (idx === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
-    ctx.strokeStyle = '#38bdf8';
+    ctx.strokeStyle = ramStroke;
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
   }
 
-  window.addEventListener('resize', () => {
-    drawTelemetryChart();
+  function refitTerminal() {
     if (state.fitAddon && state.term) {
       state.fitAddon.fit();
       sendTerminalResize();
     }
+  }
+
+  window.addEventListener('resize', () => {
+    drawTelemetryChart();
+    refitTerminal();
   });
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => {
+      refitTerminal();
+    });
+  }
+
+  // Mobile Terminal Modifier Helpers (Ctrl / Alt one-shot sticky keys)
+  function updateModifierButtons() {
+    const ctrlBtn = $('term-key-ctrl');
+    const altBtn = $('term-key-alt');
+    if (ctrlBtn) {
+      ctrlBtn.classList.toggle('active', state.ctrlActive);
+      ctrlBtn.setAttribute('aria-pressed', state.ctrlActive ? 'true' : 'false');
+    }
+    if (altBtn) {
+      altBtn.classList.toggle('active', state.altActive);
+      altBtn.setAttribute('aria-pressed', state.altActive ? 'true' : 'false');
+    }
+  }
+
+  function clearTerminalModifiers() {
+    if (state.ctrlActive || state.altActive) {
+      state.ctrlActive = false;
+      state.altActive = false;
+      updateModifierButtons();
+    }
+  }
+
+  function applyModifiersToInput(data) {
+    if (!data) return data;
+    let out = data;
+
+    if (state.ctrlActive) {
+      if (out.length === 1) {
+        const ch = out;
+        const upper = ch.toUpperCase();
+        const code = upper.charCodeAt(0);
+        if (code >= 64 && code <= 95) {
+          out = String.fromCharCode(code - 64);
+        } else if (ch === ' ') {
+          out = '\x00';
+        } else if (ch === '-' || ch === '/') {
+          out = '\x1f';
+        } else if (ch === '?') {
+          out = '\x7f';
+        }
+      }
+      state.ctrlActive = false;
+    }
+
+    if (state.altActive) {
+      out = '\x1b' + out;
+      state.altActive = false;
+    }
+
+    updateModifierButtons();
+    return out;
+  }
+
+  function sendRawTerminalBytes(rawData) {
+    if (state.termWs && state.termWs.readyState === WebSocket.OPEN) {
+      state.termWs.send(JSON.stringify({ type: 'input', data: rawData }));
+    }
+  }
+
+  // Wire Mobile Terminal Extra Key Toolbar
+  const mobileToolbar = $('mobile-term-toolbar');
+  if (mobileToolbar) {
+    mobileToolbar.addEventListener('pointerdown', (e) => {
+      const btn = e.target.closest('.term-key');
+      if (!btn) return;
+      // Prevent mobile keyboard from dismissing when tapping virtual modifier keys
+      e.preventDefault();
+
+      const mod = btn.dataset.mod;
+      if (mod === 'ctrl') {
+        state.ctrlActive = !state.ctrlActive;
+        updateModifierButtons();
+        if (state.term) state.term.focus();
+        return;
+      }
+      if (mod === 'alt') {
+        state.altActive = !state.altActive;
+        updateModifierButtons();
+        if (state.term) state.term.focus();
+        return;
+      }
+
+      if (btn.id === 'term-key-kbd') {
+        if (state.term) state.term.focus();
+        return;
+      }
+
+      const keySeq = btn.dataset.key;
+      if (keySeq) {
+        const processed = (state.ctrlActive || state.altActive)
+          ? applyModifiersToInput(keySeq)
+          : keySeq;
+        sendRawTerminalBytes(processed);
+        if (state.term) state.term.focus();
+      }
+    });
+  }
 
   // Web Terminal (xterm.js + WebSocket PTY)
   function initTerminal() {
     if (!state.term && window.Terminal) {
+      const isMobile = window.innerWidth <= 768;
       state.term = new window.Terminal({
         cursorBlink: true,
-        fontFamily: '"Fira Code", monospace',
-        fontSize: 13,
-        theme: {
-          background: '#060911',
-          foreground: '#f8fafc',
-          cursor: '#22c55e',
-          selectionBackground: 'rgba(34, 197, 94, 0.3)',
-        },
+        fontFamily: '"JetBrains Mono", monospace',
+        fontSize: isMobile ? 12 : 13,
+        theme: getTerminalTheme(state.theme),
       });
       if (window.FitAddon) {
         state.fitAddon = new window.FitAddon.FitAddon();
@@ -498,9 +713,10 @@
       }
       state.term.open($('terminal-container'));
       state.term.onData((data) => {
-        if (state.termWs && state.termWs.readyState === WebSocket.OPEN) {
-          state.termWs.send(JSON.stringify({ type: 'input', data }));
-        }
+        const finalData = (state.ctrlActive || state.altActive)
+          ? applyModifiersToInput(data)
+          : data;
+        sendRawTerminalBytes(finalData);
       });
     }
 
@@ -530,6 +746,7 @@
 
   function connectTerminal() {
     disconnectTerminal();
+    clearTerminalModifiers();
     const badge = $('term-conn-badge');
     badge.className = 'status-badge warn';
     badge.textContent = 'CONNECTING';

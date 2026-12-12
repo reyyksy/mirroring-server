@@ -2,21 +2,47 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Mirroring Monitor — Server Telemetry & Remote Console</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('mirroring_theme');
+        var theme = (saved === 'light' || saved === 'dark') ? saved : 'dark';
+        document.documentElement.classList.remove('dark', 'light');
+        document.documentElement.classList.add(theme);
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <!-- LOGIN VIEW -->
   <main id="login-screen" class="login-shell" aria-labelledby="login-title">
+    <div class="login-topbar">
+      <button id="login-theme-toggle" type="button" class="btn btn-secondary btn-sm theme-toggle-btn" aria-label="Toggle color theme">
+        <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2"></path><path d="M12 20v2"></path>
+          <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+          <path d="M2 12h2"></path><path d="M20 12h2"></path>
+          <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+        </svg>
+        <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+        <span class="theme-label">Light</span>
+      </button>
+    </div>
+
     <section class="login-card">
       <div class="brand-header">
         <div class="brand-icon" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="2" y="3" width="20" height="7" rx="2"></rect>
             <rect x="2" y="14" width="20" height="7" rx="2"></rect>
             <line x1="6" y1="6.5" x2="6.01" y2="6.5"></line>
@@ -24,7 +50,7 @@
           </svg>
         </div>
         <div>
-          <h1 id="login-title" class="mono">Mirroring Monitor</h1>
+          <h1 id="login-title">Mirroring Monitor</h1>
           <p class="subtitle">Node Telemetry &amp; Remote Administration</p>
         </div>
       </div>
@@ -71,11 +97,13 @@
 
   <!-- APP SHELL -->
   <div id="app-shell" class="app-shell hidden">
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden" aria-hidden="true"></div>
+
     <!-- SIDEBAR -->
     <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
       <div class="sidebar-brand">
         <div class="brand-icon sm" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="2" y="3" width="20" height="7" rx="2"></rect>
             <rect x="2" y="14" width="20" height="7" rx="2"></rect>
             <circle cx="6" cy="6.5" r="1" fill="currentColor"></circle>
@@ -83,24 +111,30 @@
           </svg>
         </div>
         <div class="brand-meta">
-          <span class="brand-name mono">MIRRORING</span>
+          <span class="brand-name">Mirroring</span>
           <span id="sidebar-host" class="brand-host mono">loading...</span>
         </div>
+        <button id="sidebar-close-btn" type="button" class="btn btn-icon sidebar-close-btn" aria-label="Close navigation menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
 
       <nav class="nav-list" role="tablist" aria-label="Dashboard Views">
         <button class="nav-item active" data-view="overview" role="tab" aria-selected="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
-            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
           </svg>
           <span>Overview &amp; Metrics</span>
         </button>
 
         <button class="nav-item" data-view="storage" role="tab" aria-selected="false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
             <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
             <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
@@ -109,14 +143,14 @@
         </button>
 
         <button class="nav-item" data-view="processes" role="tab" aria-selected="false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
           </svg>
           <span>Processes &amp; Sensors</span>
         </button>
 
         <button id="nav-terminal" class="nav-item" data-view="terminal" role="tab" aria-selected="false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="4 17 10 11 4 5"></polyline>
             <line x1="12" y1="19" x2="20" y2="19"></line>
           </svg>
@@ -124,7 +158,7 @@
         </button>
 
         <button id="nav-accounts" class="nav-item" data-view="accounts" role="tab" aria-selected="false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
             <circle cx="9" cy="7" r="4"></circle>
             <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
@@ -146,7 +180,7 @@
           </div>
         </div>
         <button id="logout-btn" class="btn btn-ghost btn-full" aria-label="Sign out">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
             <polyline points="16 17 21 12 16 7"></polyline>
             <line x1="21" y1="12" x2="9" y2="12"></line>
@@ -161,14 +195,14 @@
       <!-- TOP STATUS BAR -->
       <header class="topbar">
         <div class="topbar-left">
-          <button id="mobile-menu-btn" class="btn btn-icon" aria-label="Toggle navigation menu">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <button id="mobile-menu-btn" type="button" class="btn btn-icon" aria-label="Toggle navigation menu">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="3" y1="6" x2="21" y2="6"></line>
               <line x1="3" y1="12" x2="21" y2="12"></line>
               <line x1="3" y1="18" x2="21" y2="18"></line>
             </svg>
           </button>
-          <div>
+          <div class="topbar-title-group">
             <h2 id="view-title">Overview &amp; Metrics</h2>
             <p id="sys-meta-line" class="meta-line mono">Detecting host kernel &amp; uptime...</p>
           </div>
@@ -179,11 +213,29 @@
             <span class="pulse-dot"></span>
             <span class="mono" id="live-status-text">LIVE · 2s</span>
           </div>
-          <button id="toggle-poll-btn" class="btn btn-secondary btn-sm" aria-pressed="false">
-            Pause Stream
+          <button id="theme-toggle-btn" type="button" class="btn btn-secondary btn-sm theme-toggle-btn" aria-label="Toggle color theme" title="Switch Light / Dark theme">
+            <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2"></path><path d="M12 20v2"></path>
+              <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+              <path d="M2 12h2"></path><path d="M20 12h2"></path>
+              <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+            </svg>
+            <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <span class="theme-label hide-xs">Light</span>
           </button>
-          <button id="manual-refresh-btn" class="btn btn-secondary btn-sm" aria-label="Refresh telemetry now">
-            Refresh
+          <button id="toggle-poll-btn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false">
+            <span class="poll-label-full">Pause Stream</span>
+            <span class="poll-label-short">Pause</span>
+          </button>
+          <button id="manual-refresh-btn" type="button" class="btn btn-secondary btn-sm" aria-label="Refresh telemetry now">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
+              <path d="M21 3v5h-5"></path>
+            </svg>
+            <span class="hide-xs">Refresh</span>
           </button>
         </div>
       </header>
@@ -378,18 +430,50 @@
       <!-- VIEW 4: REMOTE TERMINAL -->
       <section id="view-terminal" class="view-panel hidden" role="tabpanel">
         <article class="panel-card terminal-card">
-          <div class="panel-header">
+          <div class="panel-header terminal-header">
             <div>
               <h3>Interactive Remote PTY Shell</h3>
               <p class="panel-sub">Full-duplex WebSocket terminal bound to host shell</p>
             </div>
             <div class="btn-group">
               <span id="term-conn-badge" class="status-badge warn">DISCONNECTED</span>
-              <button id="term-reconnect-btn" class="btn btn-secondary btn-sm">Reconnect</button>
-              <button id="term-clear-btn" class="btn btn-secondary btn-sm">Clear</button>
+              <button id="term-reconnect-btn" type="button" class="btn btn-secondary btn-sm">Reconnect</button>
+              <button id="term-clear-btn" type="button" class="btn btn-secondary btn-sm">Clear</button>
             </div>
           </div>
+
           <div id="terminal-container" class="terminal-viewport" aria-label="Interactive server terminal"></div>
+
+          <!-- MOBILE-ONLY TERMINAL MODIFIER & SYMBOL TOOLBAR -->
+          <div id="mobile-term-toolbar" class="mobile-term-toolbar" role="toolbar" aria-label="Mobile Terminal Extra Keys">
+            <div class="term-key-row">
+              <button type="button" class="term-key" data-key="&#27;">ESC</button>
+              <button type="button" class="term-key" data-key="&#9;">TAB</button>
+              <button type="button" id="term-key-ctrl" class="term-key term-key-mod" data-mod="ctrl" aria-pressed="false">CTRL</button>
+              <button type="button" id="term-key-alt" class="term-key term-key-mod" data-mod="alt" aria-pressed="false">ALT</button>
+              <button type="button" class="term-key" data-key="&#27;[A" aria-label="Up Arrow">↑</button>
+              <button type="button" class="term-key" data-key="&#27;[B" aria-label="Down Arrow">↓</button>
+              <button type="button" class="term-key" data-key="&#27;[D" aria-label="Left Arrow">←</button>
+              <button type="button" class="term-key" data-key="&#27;[C" aria-label="Right Arrow">→</button>
+              <button type="button" id="term-key-kbd" class="term-key term-key-accent" aria-label="Focus mobile keyboard">⌨</button>
+            </div>
+            <div class="term-key-row">
+              <button type="button" class="term-key term-key-sig" data-key="&#3;" title="Ctrl+C (Interrupt)">^C</button>
+              <button type="button" class="term-key term-key-sig" data-key="&#4;" title="Ctrl+D (EOF / Exit)">^D</button>
+              <button type="button" class="term-key term-key-sig" data-key="&#26;" title="Ctrl+Z (Suspend)">^Z</button>
+              <button type="button" class="term-key term-key-sig" data-key="&#12;" title="Ctrl+L (Clear)">^L</button>
+              <button type="button" class="term-key" data-key="/">/</button>
+              <button type="button" class="term-key" data-key="-">-</button>
+              <button type="button" class="term-key" data-key="|">|</button>
+              <button type="button" class="term-key" data-key="~">~</button>
+              <button type="button" class="term-key" data-key="\">\</button>
+              <button type="button" class="term-key" data-key="&amp;">&amp;</button>
+              <button type="button" class="term-key" data-key="&gt;">&gt;</button>
+              <button type="button" class="term-key" data-key="*">*</button>
+              <button type="button" class="term-key" data-key="&#27;[H">HOME</button>
+              <button type="button" class="term-key" data-key="&#27;[F">END</button>
+            </div>
+          </div>
         </article>
       </section>
 
@@ -453,6 +537,53 @@
         </div>
       </section>
     </div>
+
+    <!-- MOBILE BOTTOM TAB BAR -->
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Quick Navigation">
+      <button type="button" class="mobile-nav-item active" data-view="overview">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+        <span>Overview</span>
+      </button>
+
+      <button type="button" class="mobile-nav-item" data-view="storage">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+          <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+          <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+        </svg>
+        <span>Storage</span>
+      </button>
+
+      <button type="button" class="mobile-nav-item" data-view="processes">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+        <span>Processes</span>
+      </button>
+
+      <button type="button" id="mobile-nav-terminal" class="mobile-nav-item" data-view="terminal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="4 17 10 11 4 5"></polyline>
+          <line x1="12" y1="19" x2="20" y2="19"></line>
+        </svg>
+        <span>Terminal</span>
+      </button>
+
+      <button type="button" id="mobile-nav-accounts" class="mobile-nav-item" data-view="accounts">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
+        <span>Accounts</span>
+      </button>
+    </nav>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
